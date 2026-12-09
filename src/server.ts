@@ -1,6 +1,8 @@
 import "dotenv/config";
 import express from "express";
+import cors from "cors";
 import { PrismaClient } from "./generated/prisma/client.js";
+import { title } from "node:process";
 
 type Todo = {
     id: number;
@@ -13,6 +15,7 @@ const app = express();
 const prisma = new PrismaClient();
 
 app.use(express.json());
+app.use(cors());
 
 app.post("/todos", async (req, res) => {
     const { title, done } = req.body;
@@ -67,6 +70,38 @@ app.delete("/todos/:id", async (req, res) => {
     } catch (error) {
         console.error(error);
         return res.status(500).send({ message: "Falha ao remover a tarefa" });
+    }
+
+    res.status(200).send();
+});
+
+app.patch("/todos/:id", async (req, res) => {
+    const id = Number(req.params.id);
+    const { done } = req.body;
+
+    if (Number.isNaN(id)) {
+        return res.status(400).send({ message: "ID inválido" });
+    }
+
+    if (typeof done !== "boolean") {
+        return res.status(400).send({ message: "Valor inválido" });
+    }
+    try {
+        const todo = await prisma.todo.findUnique({ where: { id } });
+
+        if (!todo) {
+            return res.status(404).send({ message: "Tarefa não encontrada" });
+        }
+
+        await prisma.todo.update({
+            where: { id },
+            data: { done },
+        });
+    } catch (error) {
+        console.error(error);
+        return res
+            .status(500)
+            .send({ message: "Falha ao atualizar a tarefa" });
     }
 
     res.status(200).send();
